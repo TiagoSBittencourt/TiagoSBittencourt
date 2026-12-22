@@ -2,39 +2,14 @@ import os
 import sys
 import requests
 
-# ---------- Palette (brown, same as the README) ----------
-BG = "#1a1410"       # dark brownish background
-BORDER = "#5C3A21"   # medium brown border
-TITLE = "#C69C6D"    # title in light brown (highlight)
-TEXT = "#EDE0D4"     # warm off-white text
-MUTED = "#9C7B5A"    # grayish-brown secondary text
-# shades from lightest to darkest, based on the README's #8B5E3C
-BAR_SHADES = ["#D9A56B", "#C08552", "#A66E3E", "#8B5E3C", "#6E472B", "#5C3A21"]
+# ---------- Palette (Ravenclaw blue and bronze, same as the portfolio) ----------
+BG = "#0e1c3a"
+BORDER = "#35568f"
+TITLE = "#e0a573"    # bronze
+TEXT = "#eaf4fa"
+MUTED = "#b9cadb"
 
 GRAPHQL_URL = "https://api.github.com/graphql"
-
-# Thresholds for the "Achievements" badges (trophies).
-THRESHOLDS = {
-    "total_commits": 1000,
-    "total_prs": 50,
-    "total_reviews": 50,
-    "total_issues": 25,
-    "total_stars": 50,
-    "followers": 50,
-}
-TIERS = ["S", "A+", "A", "A-", "B+", "B", "B-", "C+", "C"]
-TIER_CUTOFFS = [0.90, 0.80, 0.65, 0.50, 0.40, 0.30, 0.20, 0.10, 0.0]
-
-
-def letter_grade(ratio: float):
-    ratio = max(0.0, min(1.0, ratio))
-    for tier, cutoff in zip(TIERS, TIER_CUTOFFS):
-        if ratio >= cutoff:
-            idx = TIERS.index(tier)
-            color = BAR_SHADES[min(idx, len(BAR_SHADES) - 1)]
-            return tier, color
-    return "C", BAR_SHADES[-1]
-
 
 def gh_graphql(query: str, variables: dict, token: str) -> dict:
     resp = requests.post(
@@ -114,40 +89,32 @@ def fetch_profile(username: str, token: str) -> dict:
     }
 
 
-def render_trophies_svg(username: str, s: dict) -> str:
-    categories = [
-        ("Stars", "total_stars"),
+def render_owls_svg(username: str, s: dict) -> str:
+    """The O.W.L. report: plain totals, no invented grades."""
+    subjects = [
         ("Commits", "total_commits"),
-        ("Pull Reqs", "total_prs"),
-        ("Issues", "total_issues"),
+        ("Pull requests", "total_prs"),
         ("Reviews", "total_reviews"),
+        ("Issues", "total_issues"),
+        ("Stars", "total_stars"),
         ("Followers", "followers"),
     ]
-
-    box_w, box_h, gap, top_pad = 72, 90, 8, 55
-    width = len(categories) * box_w + (len(categories) - 1) * gap + 50
-    height = top_pad + box_h + 20
-
-    body = []
-    for i, (label, key) in enumerate(categories):
-        ratio = min(1.0, s[key] / THRESHOLDS[key])
-        tier, color = letter_grade(ratio)
-        x = 25 + i * (box_w + gap)
-        y = top_pad
-        body.append(f'''
-        <g transform="translate({x}, {y})">
-          <rect x="0" y="0" width="{box_w}" height="{box_h}" rx="10" fill="none" stroke="{color}" stroke-width="1.5" opacity="0.7"/>
-          <text x="{box_w/2}" y="34" fill="{color}" font-size="22" font-weight="800" font-family="Segoe UI, Helvetica, Arial, sans-serif" text-anchor="middle">{tier}</text>
-          <text x="{box_w/2}" y="56" fill="{TEXT}" font-size="11" font-family="Segoe UI, Helvetica, Arial, sans-serif" text-anchor="middle">{label}</text>
-          <text x="{box_w/2}" y="74" fill="{MUTED}" font-size="10" font-family="Segoe UI, Helvetica, Arial, sans-serif" text-anchor="middle">{s[key]:,}</text>
-        </g>''')
-
-    svg = f'''<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{username}'s achievements">
-  <rect x="0.5" y="0.5" rx="12" width="{width - 1}" height="{height - 1}" fill="{BG}" stroke="{BORDER}" stroke-width="1"/>
-  <text x="25" y="30" fill="{TITLE}" font-size="17" font-weight="700" font-family="Segoe UI, Helvetica, Arial, sans-serif">Achievements</text>
-  {''.join(body)}
+    width, height, pad = 792, 150, 25
+    col = (width - 2 * pad) / len(subjects)
+    font = "Georgia, 'Times New Roman', serif"
+    cells = "".join(
+        f'<text x="{pad + i * col:.0f}" y="98" fill="{TITLE}" font-size="34" font-family="{font}">{s[key]:,}</text>'
+        f'<text x="{pad + i * col:.0f}" y="122" fill="{TEXT}" font-size="14" font-family="Segoe UI, Helvetica, Arial, sans-serif">{label}</text>'
+        for i, (label, key) in enumerate(subjects)
+    )
+    summary = ", ".join(f"{s[key]:,} {label.lower()}" for label, key in subjects)
+    return f'''<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{username} on GitHub: {summary}">
+  <rect x="0.5" y="0.5" rx="12" width="{width - 1}" height="{height - 1}" fill="{BG}" stroke="{BORDER}"/>
+  <text x="{pad}" y="36" fill="{TEXT}" font-size="20" font-family="{font}">O.W.L. report</text>
+  <text x="{width - pad}" y="36" fill="{MUTED}" font-size="13" font-family="Segoe UI, Helvetica, Arial, sans-serif" text-anchor="end">public activity since the first day on GitHub</text>
+  <path stroke="{BORDER}" d="M{pad} 52H{width - pad}"/>
+  {cells}
 </svg>'''
-    return svg
 
 
 def main():
@@ -160,10 +127,10 @@ def main():
     stats = fetch_profile(username, token)
 
     os.makedirs("dist", exist_ok=True)
-    with open("dist/trophies.svg", "w", encoding="utf-8") as f:
-        f.write(render_trophies_svg(username, stats))
+    with open("dist/owls.svg", "w", encoding="utf-8") as f:
+        f.write(render_owls_svg(username, stats))
 
-    print("Generated: dist/trophies.svg")
+    print("Generated: dist/owls.svg")
 
 
 if __name__ == "__main__":

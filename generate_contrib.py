@@ -1,6 +1,5 @@
-"""Generates dist/contrib-bear.svg: a little bear that walks across the
-contribution graph eating the squares (in the style of the "snake", but with
-the README's brown palette).
+"""Generates dist/contrib-bear.svg: a little bear Patronus that walks across the
+contribution graph lighting up the days, until Nox puts them out again.
 
 Usage:
     GH_USERNAME=... GITHUB_TOKEN=... python generate_contrib.py
@@ -14,8 +13,10 @@ import sys
 from generate_stats import BG, BORDER, TITLE, TEXT, MUTED, gh_graphql
 
 # ---------- Cell palette (empty -> more contributions) ----------
-EMPTY = "#2A1F18"
-LEVEL_COLORS = [EMPTY, "#5C3A21", "#8B5E3C", "#C08552", "#E3B47C"]
+EMPTY = "#182a50"
+LEVEL_COLORS = [EMPTY, "#4a74b8", "#7fb0dc", "#b5dcf3", "#ffffff"]
+# Before the bear arrives: dim, but still readable as data.
+DIM_COLORS = [EMPTY, "#22396a", "#2c4a80", "#385c96", "#476fad"]
 LEVELS = {
     "NONE": 0,
     "FIRST_QUARTILE": 1,
@@ -25,10 +26,9 @@ LEVELS = {
 }
 
 # ---------- Bear ----------
-FUR = "#C69C6D"
-FUR_DARK = "#8B5E3C"
-SNOUT = "#EDE0D4"
-INK = BG
+LIGHT = "#e2f5ff"
+# Same outline as the portfolio (src/scripts/bear.js), in a 400x260 box.
+BEAR = "M40 130C40 90 70 62 115 60C150 58 170 66 195 62C215 58 228 44 250 42C268 40 278 46 290 50C290 36 302 29 311 36C317 41 317 48 315 53C328 56 338 66 344 76C352 79 364 83 367 90C370 99 364 106 354 107C340 110 326 111 316 114C302 124 292 138 286 152C284 175 292 196 296 214C305 216 311 222 309 230L268 230C262 205 256 188 250 172C246 192 236 206 232 214C240 217 243 224 241 230L202 230C202 208 208 190 208 175C186 179 168 178 150 173C146 190 150 205 156 214C164 216 169 224 167 230L128 230C124 210 114 198 102 190C94 202 90 210 92 216C100 218 105 224 103 230L62 230C56 200 40 175 40 130Z"
 
 # ---------- Layout ----------
 CELL, GAP = 11, 3
@@ -39,13 +39,13 @@ MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 FONT = "Segoe UI, Helvetica, Arial, sans-serif"
 
 # ---------- Timing (seconds) ----------
-STEP = 0.09          # time to walk one cell
+STEP = 0.06          # time to walk one cell
 INTRO = 0.8          # bear fades in
-HOLD = 1.2           # pause after eating everything
+HOLD = 6.0           # pause with the whole year lit
 FADE_OUT = 0.5
-REFILL = 2.4         # wave that "replants" the contributions
+REFILL = 2.4         # Nox: a wave puts the lights out
 IDLE = 0.8
-EAT = 0.35           # the cell "melts" while the bear eats
+GLOW = 0.35          # how long a cell takes to light up
 
 
 def fetch_calendar(username: str, token: str):
@@ -97,10 +97,10 @@ def demo_calendar(seed: int = 7):
 def plan_route(cells: dict, start: tuple):
     """Nearest neighbor (Manhattan), walking in L-shapes from cell to cell.
 
-    Returns the list of visited positions and the step at which each cell was eaten.
+    Returns the list of visited positions and the step at which each cell was lit.
     """
     remaining = {pos for pos, lvl in cells.items() if lvl > 0}
-    pos, path, eaten_at = start, [start], {}
+    pos, path, lit_at = start, [start], {}
     while remaining:
         target = min(
             remaining,
@@ -115,9 +115,9 @@ def plan_route(cells: dict, start: tuple):
             path.append((x, y))
             if (x, y) in remaining:
                 remaining.discard((x, y))
-                eaten_at[(x, y)] = len(path) - 1
+                lit_at[(x, y)] = len(path) - 1
         pos = target
-    return path, eaten_at
+    return path, lit_at
 
 
 def cell_center(x, y):
@@ -129,17 +129,10 @@ def pct(t, total):
 
 
 def bear_svg() -> str:
-    return f'''
-      <ellipse cx="0" cy="8" rx="6" ry="1.6" fill="#000" opacity="0.35"/>
-      <circle cx="-5.2" cy="-5" r="2.9" fill="{FUR}" stroke="{INK}" stroke-width="1"/>
-      <circle cx="5.2" cy="-5" r="2.9" fill="{FUR}" stroke="{INK}" stroke-width="1"/>
-      <circle cx="-5.2" cy="-5" r="1.3" fill="{FUR_DARK}"/>
-      <circle cx="5.2" cy="-5" r="1.3" fill="{FUR_DARK}"/>
-      <circle cx="0" cy="0" r="6.8" fill="{FUR}" stroke="{INK}" stroke-width="1"/>
-      <ellipse cx="0" cy="2.3" rx="3.4" ry="2.5" fill="{SNOUT}"/>
-      <ellipse cx="0" cy="1.3" rx="1.3" ry="0.85" fill="{INK}"/>
-      <circle cx="-2.5" cy="-1.6" r="0.95" fill="{INK}"/>
-      <circle cx="2.5" cy="-1.6" r="0.95" fill="{INK}"/>'''
+    return (
+        f'<circle r="17" fill="url(#halo)"/>'
+        f'<path d="{BEAR}" transform="scale(.068) translate(-205 -140)" fill="{LIGHT}" stroke="{BG}" stroke-width="14" paint-order="stroke"/>'
+    )
 
 
 def render_svg(username: str, total: int, weeks) -> str:
@@ -153,7 +146,7 @@ def render_svg(username: str, total: int, weeks) -> str:
             cells[(x, weekday)] = level
 
     start = (-1, 3)
-    path, eaten_at = plan_route(cells, start)
+    path, lit_at = plan_route(cells, start)
     steps = len(path) - 1
 
     t_travel0 = INTRO
@@ -165,20 +158,21 @@ def render_svg(username: str, total: int, weeks) -> str:
 
     css, rects = [], []
 
-    # Cells: disappear when the bear passes and come back in a left-to-right wave.
+    # Cells: light up when the bear passes and go out in a left-to-right wave.
     for (x, y), level in sorted(cells.items()):
         cx, cy = PAD_X + x * PITCH, GRID_TOP + y * PITCH
         color = LEVEL_COLORS[level]
-        if (x, y) not in eaten_at:
+        if (x, y) not in lit_at:
             rects.append(f'<rect x="{cx}" y="{cy}" width="{CELL}" height="{CELL}" rx="2.5" fill="{color}"/>')
             continue
-        t_eat = t_travel0 + eaten_at[(x, y)] * STEP
-        t_back = t_refill0 + REFILL * 0.75 * x / max(1, n_weeks - 1)
+        dim = DIM_COLORS[level]
+        t_lit = t_travel0 + lit_at[(x, y)] * STEP
+        t_out = t_refill0 + REFILL * 0.75 * x / max(1, n_weeks - 1)
         name = f"c{x}_{y}"
         css.append(
-            f"@keyframes {name}{{0%,{pct(t_eat, T)}{{fill:{color}}}"
-            f"{pct(t_eat + EAT, T)},{pct(t_back, T)}{{fill:{EMPTY}}}"
-            f"{pct(t_back + REFILL * 0.25, T)},100%{{fill:{color}}}}}"
+            f"@keyframes {name}{{0%,{pct(t_lit, T)}{{fill:{dim}}}"
+            f"{pct(t_lit + GLOW, T)},{pct(t_out, T)}{{fill:{color}}}"
+            f"{pct(t_out + REFILL * 0.25, T)},100%{{fill:{dim}}}}}"
             f".{name}{{animation:{name} {T:.2f}s linear infinite}}"
         )
         rects.append(f'<rect class="{name}" x="{cx}" y="{cy}" width="{CELL}" height="{CELL}" rx="2.5" fill="{color}"/>')
@@ -202,7 +196,7 @@ def render_svg(username: str, total: int, weeks) -> str:
         f"{pct(t_refill0, T)},100%{{opacity:0}}}}.fade{{animation:fade {T:.2f}s linear infinite}}"
     )
     css.append(
-        f"@keyframes bob{{0%,100%{{transform:translateY(0) rotate(-4deg)}}50%{{transform:translateY(-1.2px) rotate(4deg)}}}}"
+        f"@keyframes bob{{0%,100%{{transform:translateY(0) rotate(-3deg)}}50%{{transform:translateY(-1.2px) rotate(3deg)}}}}"
         f".bob{{animation:bob {STEP * 4:.2f}s ease-in-out infinite}}"
     )
 
@@ -225,7 +219,8 @@ def render_svg(username: str, total: int, weeks) -> str:
     legend.append(f'<text x="{legend_x + 5 * PITCH + 3}" y="{legend_y + 9}" fill="{MUTED}" font-size="10" font-family="{FONT}">More</text>')
 
     return f'''<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{username}'s contribution graph">
-  <style>{"".join(css)}.bob{{transform-box:fill-box;transform-origin:center}}</style>
+  <style>{"".join(css)}.bob{{transform-box:fill-box;transform-origin:center}}@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}.walk{{display:none}}}}</style>
+  <defs><radialGradient id="halo"><stop stop-color="#96d7f5" stop-opacity=".6"/><stop offset="1" stop-color="#96d7f5" stop-opacity="0"/></radialGradient></defs>
   <rect x="0.5" y="0.5" rx="12" width="{width - 1}" height="{height - 1}" fill="{BG}" stroke="{BORDER}" stroke-width="1"/>
   <text x="{PAD_X}" y="30" fill="{TITLE}" font-size="17" font-weight="700" font-family="{FONT}">Contributions</text>
   <text x="{width - PAD_X}" y="30" fill="{TEXT}" font-size="12" font-family="{FONT}" text-anchor="end">{total:,} in the last year</text>
