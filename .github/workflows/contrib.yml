@@ -1,4 +1,4 @@
-name: Generate Contribution Bear
+name: Generate Contribution Flight
 
 on:
   schedule:
@@ -31,17 +31,17 @@ jobs:
       - name: Install dependencies
         run: pip install requests
 
-      - name: Generate contrib-bear.svg
+      - name: Generate contributions-day.svg and contributions-night.svg
         env:
           GH_USERNAME: TiagoSBittencourt
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python generate_contrib.py
 
-      - name: Commit updated contrib-bear.svg
+      - name: Commit updated contribution images
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add dist/contrib-bear.svg
+          git add dist/contributions-day.svg dist/contributions-night.svg
           git diff --cached --quiet && echo "Nothing new to commit" || git commit -m "chore: update contribution graph"
           git pull --rebase
           git push

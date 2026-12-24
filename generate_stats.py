@@ -1,13 +1,12 @@
+"""Generates dist/arrivals.svg: GitHub totals on an airport board.
+
+Usage: GH_USERNAME=... GITHUB_TOKEN=... python generate_stats.py
+"""
 import os
 import sys
 import requests
 
-# ---------- Palette (Ravenclaw blue and bronze, same as the portfolio) ----------
-BG = "#0e1c3a"
-BORDER = "#35568f"
-TITLE = "#e0a573"    # bronze
-TEXT = "#eaf4fa"
-MUTED = "#b9cadb"
+from paper import INK, IPE, PAPER, mix, n, text, tidy
 
 GRAPHQL_URL = "https://api.github.com/graphql"
 
@@ -89,9 +88,9 @@ def fetch_profile(username: str, token: str) -> dict:
     }
 
 
-def render_owls_svg(username: str, s: dict) -> str:
-    """The O.W.L. report: plain totals, no invented grades."""
-    subjects = [
+def render_board_svg(username: str, s: dict) -> str:
+    """Plain totals, each digit on its own flap."""
+    rows = [
         ("Commits", "total_commits"),
         ("Pull requests", "total_prs"),
         ("Reviews", "total_reviews"),
@@ -99,22 +98,27 @@ def render_owls_svg(username: str, s: dict) -> str:
         ("Stars", "total_stars"),
         ("Followers", "followers"),
     ]
-    width, height, pad = 792, 150, 25
-    col = (width - 2 * pad) / len(subjects)
-    font = "Georgia, 'Times New Roman', serif"
-    cells = "".join(
-        f'<text x="{pad + i * col:.0f}" y="98" fill="{TITLE}" font-size="34" font-family="{font}">{s[key]:,}</text>'
-        f'<text x="{pad + i * col:.0f}" y="122" fill="{TEXT}" font-size="14" font-family="Segoe UI, Helvetica, Arial, sans-serif">{label}</text>'
-        for i, (label, key) in enumerate(subjects)
-    )
-    summary = ", ".join(f"{s[key]:,} {label.lower()}" for label, key in subjects)
-    return f'''<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{username} on GitHub: {summary}">
-  <rect x="0.5" y="0.5" rx="12" width="{width - 1}" height="{height - 1}" fill="{BG}" stroke="{BORDER}"/>
-  <text x="{pad}" y="36" fill="{TEXT}" font-size="20" font-family="{font}">O.W.L. report</text>
-  <text x="{width - pad}" y="36" fill="{MUTED}" font-size="13" font-family="Segoe UI, Helvetica, Arial, sans-serif" text-anchor="end">public activity since the first day on GitHub</text>
-  <path stroke="{BORDER}" d="M{pad} 52H{width - pad}"/>
-  {cells}
-</svg>'''
+    width, height, pad, flap = 792, 154, 25, 21
+    col, digits = (width - 2 * pad) / len(rows), 4
+    out = []
+    for i, (label, key) in enumerate(rows):
+        x = pad + i * col
+        out.append(text(label, x, 82, 13.5, PAPER))
+        value = f"{s[key]}".rjust(digits)
+        for j, digit in enumerate(value):
+            fx = x + (j - max(0, len(value) - digits)) * (flap + 3)
+            out.append(f'<rect x="{n(fx)}" y="94" width="{flap}" height="36" rx="3" fill="{mix(INK, "#000000", .35)}"/>')
+            if digit != " ":
+                out.append(text(digit, fx + flap / 2, 121, 25, IPE, "mono", "middle"))
+            out.append(f'<path stroke="{INK}" d="M{n(fx)} 112h{flap}"/>')
+    summary = ", ".join(f"{s[key]:,} {label.lower()}" for label, key in rows)
+    return tidy(f'''<svg viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="{username} on GitHub: {summary}">
+  <rect width="{width}" height="{height}" rx="12" fill="{INK}"/>
+  {text("Arrivals", pad, 39, 20, PAPER, "bold")}
+  {text("public activity since the first day on GitHub", width - pad, 38, 13, "#b5bac2", anchor="end")}
+  <path stroke="{IPE}" stroke-width="2" d="M{pad} 54h{width - 2 * pad}"/>
+  {"".join(out)}
+</svg>''')
 
 
 def main():
@@ -127,10 +131,10 @@ def main():
     stats = fetch_profile(username, token)
 
     os.makedirs("dist", exist_ok=True)
-    with open("dist/owls.svg", "w", encoding="utf-8") as f:
-        f.write(render_owls_svg(username, stats))
+    with open("dist/arrivals.svg", "w", encoding="utf-8") as f:
+        f.write(render_board_svg(username, stats))
 
-    print("Generated: dist/owls.svg")
+    print("Generated: dist/arrivals.svg")
 
 
 if __name__ == "__main__":
