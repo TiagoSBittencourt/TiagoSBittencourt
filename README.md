@@ -2,7 +2,9 @@
 
 I am tech lead and data engineer at [**GovHub-br**](https://gov-hub.io/), and I study Software Engineering at [**UnB**](https://www.unb.br/). My portfolio is a flight: the plane is paper, the city is Brasília, and every landmark holds a project.
 
-**[Fly over the city](https://tiagosbittencourt.github.io/portfolio-brasilia/en/)** · [Voar em português](https://tiagosbittencourt.github.io/portfolio-brasilia/) · [LinkedIn](https://www.linkedin.com/in/tiagosbittencourt/) · [Kaggle](https://www.kaggle.com/tiagosbittencourt) · [LeetCode](https://www.leetcode.com/tiago_bittencourt) · [Telegram](https://t.me/tiagobitt) · [Write to me](mailto:tiago.bittencourt.2005@gmail.com)
+<p align="center"><a href="https://tiagosbittencourt.github.io/portfolio-brasilia/en/"><img src="assets/button-flight.svg" height="64" alt="Fly to my portfolio" /></a></p>
+
+[Voar em português](https://tiagosbittencourt.github.io/portfolio-brasilia/) · [LinkedIn](https://www.linkedin.com/in/tiagosbittencourt/) · [Kaggle](https://www.kaggle.com/tiagosbittencourt) · [LeetCode](https://www.leetcode.com/tiago_bittencourt) · [Telegram](https://t.me/tiagobitt) · [Write to me](mailto:tiago.bittencourt.2005@gmail.com)
 
 ## Stops on this flight
 

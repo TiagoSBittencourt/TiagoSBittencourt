@@ -5,7 +5,7 @@ stop and the city seen from above. Run it only when the wording or the drawing c
 """
 import random
 
-from paper import CALM, DATA, INK, IPE, LOOKS, PAPER, along, curve, flight, n, paper_plane, path_of, place, text, tidy, tiles
+from paper import CALM, DATA, INK, IPE, LOOKS, PAPER, along, curve, flight, n, paper_plane, path_of, place, text, text_width, tidy, tiles
 
 # The skyline, west to east as in the real city: (landmark, left edge of its drawing, width, scale).
 SKYLINE = [("torre", 27, 42, 2.7), ("rodoviaria", 6, 84, 1.25), ("biblioteca", 8, 80, 1.35), ("museu", 3, 90, 1.4), ("catedral", 17, 62, 1.6), ("esplanada", 5, 82, 1.7), ("congresso", 4, 88, 2.0), ("ponte", 2, 92, 1.8)]
@@ -120,12 +120,27 @@ def city():
     return svg(w, h, css, body, "Up close, they're projects. From above, they're me. Brasília at night, shaped like a plane, with a light on for every stop.")
 
 
+def button():
+    """The way to the portfolio: an ipê yellow button, with the plane about to leave."""
+    label, size, h = "Fly to my portfolio", 27, 76
+    w = round(116 + text_width(label, size, "bold") + 34)
+    plane = paper_plane(.62).replace(f'fill="{IPE}"', f'fill="{INK}"')
+    body = (
+        f'<rect y="5" width="{w}" height="{h - 5}" rx="16" fill="#a87b00"/><rect width="{w}" height="{h - 6}" rx="16" fill="{IPE}"/>'
+        f'<path fill="none" stroke="{INK}" stroke-width="3" stroke-linecap="round" stroke-dasharray=".1 7" d="M18 49C26 47 31 45 37 42"/>'
+        f'<g transform="translate(68 36) rotate(-12)"><g class="go">{plane}</g></g>'
+        + text(label, 112, 45, size, INK, "bold")
+    )
+    css = "@keyframes go{0%,55%,100%{transform:none}75%{transform:translate(7px,-1px)}}.go{animation:go 3.6s ease-in-out infinite}" + CALM
+    return svg(w, h, css, body, label)
+
+
 def svg(w, h, css, body, label):
     return tidy(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="{label}"><style>{css}</style><defs><clipPath id="r"><rect width="{w}" height="{h}" rx="14"/></clipPath></defs><g clip-path="url(#r)">{body}</g></svg>')
 
 
 def main():
-    files = {"city": city()}
+    files = {"city": city(), "button-flight": button()}
     for hour, look in LOOKS.items():
         files[f"banner-{hour}"] = banner(look)
         files.update({f"stop-{name}-{hour}": stop(name, label, look) for name, label in STOPS.items()})
